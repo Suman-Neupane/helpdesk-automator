@@ -1,35 +1,31 @@
-<#
-.SYNOPSIS
-    Automates the onboarding of a new employee in Local Accounts / Active Directory.
-.DESCRIPTION
-    Creates a user, generates a secure password, assigns a group, and creates a home folder.
-#>
-
 Param(
-    [Parameter(Mandatory=$true)][string]$FirstName,
-    [Parameter(Mandatory=$true)][string]$LastName,
-    [Parameter(Mandatory=$true)][string]$Department
+    [Parameter(Mandatory = $true)][string]$FirstName,
+    [Parameter(Mandatory = $true)][string]$LastName,
+    [Parameter(Mandatory = $true)][string]$Department
 )
 
-# 1. Generate Username and Secure Password
 $Username = ("$FirstName.$LastName").ToLower()
-$Password = [System.Web.Security.Membership]::GeneratePassword(12,2) | ConvertTo-SecureString -AsPlainText -Force
 
-Write-Host "🔄 Creating user profile for $Username..." -ForegroundColor Cyan
+# Generate a random 12-character password using native PowerShell methods
+$RandomPassword = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 12 | ForEach-Object { [char]$_ })
+$Password = ConvertTo-SecureString -String $RandomPassword -AsPlainText -Force
+
+Write-Host "--- Creating User Profile for $Username ---" -ForegroundColor Cyan
 
 try {
-    # 2. Create the Local User (Can be swapped for New-ADUser in Active Directory)
+    # Create the local user account
     New-LocalUser -Name $Username -Password $Password -Description "Account for $FirstName $LastName ($Department)" -ErrorAction Stop
     
-    # 3. Create Home Directory
+    # Create a home directory path
     $HomePath = "C:\UserHomes\$Username"
     if (!(Test-Path $HomePath)) {
         New-Item -ItemType Directory -Path $HomePath | Out-Null
-        Write-Host "✅ Home directory created at $HomePath" -ForegroundColor Green
+        Write-Host "SUCCESS: Home directory created at $HomePath" -ForegroundColor Green
     }
     
-    Write-Host "🎉 Onboarding successfully completed for $Username!" -ForegroundColor Green
+    Write-Host "SUCCESS: Onboarding completed for $Username!" -ForegroundColor Green
+    Write-Host "Temporary Password is: $RandomPassword" -ForegroundColor Yellow
 } 
 catch {
-    Write-Warning "❌ Failed to create user: $_"
+    Write-Warning "ERROR: Failed to create user: $_"
 }
